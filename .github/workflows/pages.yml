@@ -2,7 +2,7 @@ name: GitHub Pagesに公開
 
 on:
   push:
-    branches: [main]
+    branches: [prd]
   workflow_dispatch:
 
 permissions:
