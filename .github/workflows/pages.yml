@@ -29,7 +29,7 @@ jobs:
       - run: npm run check
       - run: node scripts/stamp-version.mjs dist "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
       - id: deployment
