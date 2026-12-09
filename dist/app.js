@@ -136,7 +136,8 @@ function text(t,x,y,size,color,font='Arial',align='center'){ctx.textAlign=align;
 function circle(x,y,r,fill,stroke){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
 // 保留 lamps: a lit ball in its hold colour (色保留, see HOLD_PICK in engine.js). The current draw's ball (当該保留) sits under the numbers;
 // since>=0 is the time since it changed colour (保留変化), shown as a short burst ring.
-const HOLD_SHIFT=.35,HOLD_LOOK={white:['#ffffff','#fff2fa','#d78fbf'],blue:['#d6ecff','#3f8cff','#123a8c'],green:['#dcffe9','#22c46a','#0b5a2e'],red:['#ffe0e4','#ff2f4f','#7a0718'],gold:['#fff6cf','#ffc21a','#7a4b00']};
+// REACH_PLATE_W: width of the reach name plate under the numbers; the hold lamps (cabinet-parts.js) sit left of it on the same row.
+const REACH_PLATE_W=150;const HOLD_SHIFT=.35,HOLD_LOOK={white:['#ffffff','#fff2fa','#d78fbf'],blue:['#d6ecff','#3f8cff','#123a8c'],green:['#dcffe9','#22c46a','#0b5a2e'],red:['#ffe0e4','#ff2f4f','#7a0718'],gold:['#fff6cf','#ffc21a','#7a4b00']};
 function holdBall(x,y,r,color,since=null){ctx.save();const rainbow=color==='rainbow',[hi,mid,rim]=HOLD_LOOK[color]??HOLD_LOOK.white,spin=reduced?0:clock*2;
   if(color!=='white'&&!reduced){ctx.shadowColor=rainbow?`hsl(${spin*60%360} 100% 60%)`:mid;ctx.shadowBlur=gentle?4:9;}
   let fill;if(rainbow){fill=ctx.createConicGradient?ctx.createConicGradient(spin,x,y):null;if(fill)[0,1/6,2/6,3/6,4/6,5/6,1].forEach((p,i)=>fill.addColorStop(p,`hsl(${i*60} 100% 58%)`));else fill='#ff7ad0';}
@@ -248,7 +249,7 @@ drawWinCells(ctx,sh,clock,[0,1,2].map(i=>[216+i*98,362,92,96]),{machine:'aurora'
 reachBanner(ctx,stage,spinPlan?.color,fx);
 if(bonus){if(!showOn(sh,clock))drawRoundHud(ctx,[x1,y1,x2,y2],bonus,clock,{rounds:BONUS.rounds,count:BONUS.count,gap:BONUS.gap,gentle,reduced});else drawRightPlate(ctx,[x2-112,y2-50,104,32],clock,{gentle,reduced});}
 else if(launching&&+$('#power').value>=70)drawRightPlate(ctx,[x2-112,y2-50,104,32],clock,{gentle,reduced,text:'左打ち',left:true});
-const asking=pushReady(),label=reach&&reachLabel(stage,spinPlan.color);if(asking)pushPrompt();else if(!bonus){if(reach)drawUi(ctx,'ui-plate-label',360,481,176);text(reach?label.text:drawing?'':clock<resultUntil?resultText:'A U R O R A',360,482,reach?16:12,reach?label.color:'#f6e7f2',reach?'bold Arial':'Arial');}
+const asking=pushReady(),label=reach&&reachLabel(stage,spinPlan.color);if(asking)pushPrompt();else if(!bonus){if(reach)drawUi(ctx,'ui-plate-label',360,481,REACH_PLATE_W);text(reach?label.text:drawing?'':clock<resultUntil?resultText:'A U R O R A',360,482,reach?16:12,reach?label.color:'#f6e7f2',reach?'bold Arial':'Arial');}
 if(st&&!showOn(sh,clock))drawStPlate(ctx,[x2-108,y1+6,100,46],st,clock,{gentle,reduced});
 drawShow(ctx,sh,clock,box,{machine:/^kakuhen/.test(sh?.kind??'')?'rush':'aurora',at:[360,404],delay:.5,gentle,reduced,under:()=>drawTitleFx(ctx,sh,clock,[360,404],{rush:/^kakuhen/.test(sh.kind),gentle,reduced}),lines:sh?.kind==='jackpot'?[{text:'大当たり',size:66,font:JP},{text:'JACKPOT',size:22,dy:48}]:sh?.kind==='kakuhen'?[{text:sh.promote?'確変昇格':'確変突入',size:62,dy:-8,font:JP,pal:'prism',glow:1.6},{text:`ST ${KAKUHEN.spins}回  1/${KAKUHEN.odds}`,size:20,dy:40}]:sh?.kind==='kakuhenEnd'?[{text:'確変終了',size:30,dy:-34,font:JP},{text:`合計 ${sh?.count??0}玉`,size:40,dy:16,font:JP}]:[{text:'大当たり終了',size:30,dy:-34,font:JP},{text:`${sh?.count??0}玉`,size:50,dy:16,font:JP}]});
 const flash=clock-(pressedAt.push??-9);if(flash<.35&&!reduced){ctx.fillStyle=`rgba(255,240,250,${(gentle?.25:.6)*(1-flash/.35)})`;ctx.fillRect(x1,y1,x2-x1,y2-y1);}
@@ -291,10 +292,11 @@ const JP='900 {s}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Ser
 function popSymbols(c,age,names){names.forEach((name,i)=>{const p=reduced?1:Math.max(0,Math.min(1,(age-.15-i*.14)/.18));if(p>0){c.save();c.globalAlpha*=p;symbol(c,name,346+i*78,176,.8*(1+.5*(1-p)));c.restore();}});}
 const sevens=(c,age)=>popSymbols(c,age,['seven','seven','seven']),sevenBar=(c,age)=>popSymbols(c,age,REG_LINE);
 function render(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,720,960);ctx.save();mode==='pachinko'?renderPachinko():renderSlot();ctx.restore();}
-// Jackpot round play: a round closes after BONUS.count balls or BONUS.open seconds; after the last round the payout is shown.
+// Jackpot round play: a round closes after BONUS.count balls or BONUS.open seconds; after the last round the payout is shown,
+// and the next draw waits until that end show (or the 確変 show) is over so the numbers do not spin behind it.
 function stepBonus(){if(bonus.open&&(bonus.count>=BONUS.count||clock>=bonus.until)){bonus.open=false;bonus.until=clock+BONUS.gap;tone('lcdStop');if(bonus.round>=BONUS.rounds){const paid=bonus.paid,s=states.pachinko,{kakuhen,promote}=bonus;s.win=paid;s.total+=paid;bonus=null;chain.paid+=paid;resultText=`${paid} BALLS`;resultUntil=clock+3;
-if(kakuhen){st={left:KAKUHEN.spins};restUntil=clock+3;show=startShow('kakuhen',clock,{count:paid,promote});fanfareTone('aurora');say(`大当たり終了（${paid}玉）。${promote?'確変に昇格して、':''}確変（ST）に入りました。これから${KAKUHEN.spins}回の抽選は、当たりが1/${KAKUHEN.odds}になります。「左打ち」で発射強度を戻して、中央のSTARTをねらってください。`);cue('kakuhen');}
-else{show=startShow('jackpotEnd',clock,{count:paid});say(`大当たり終了。${paid}玉の仮想払出でした。${chain.n>1?`（${chain.n}回の大当たりで合計${chain.paid}玉）`:''}「左打ち」で発射強度を戻すと、また中央のSTARTをねらえます。いつでも休憩できます。`);cue('win',{count:paid});chain={n:0,paid:0};}update();}}
+if(kakuhen){st={left:KAKUHEN.spins};restUntil=clock+SHOWS.kakuhen.len;show=startShow('kakuhen',clock,{count:paid,promote});fanfareTone('aurora');say(`大当たり終了（${paid}玉）。${promote?'確変に昇格して、':''}確変（ST）に入りました。これから${KAKUHEN.spins}回の抽選は、当たりが1/${KAKUHEN.odds}になります。「左打ち」で発射強度を戻して、中央のSTARTをねらってください。`);cue('kakuhen');}
+else{show=startShow('jackpotEnd',clock,{count:paid});restUntil=clock+SHOWS.jackpotEnd.len;say(`大当たり終了。${paid}玉の仮想払出でした。${chain.n>1?`（${chain.n}回の大当たりで合計${chain.paid}玉）`:''}「左打ち」で発射強度を戻すと、また中央のSTARTをねらえます。いつでも休憩できます。`);cue('win',{count:paid});chain={n:0,paid:0};}update();}}
 else if(!bonus.open&&clock>=bonus.until){bonus.round++;bonus.count=0;bonus.open=true;bonus.at=clock;bonus.until=clock+BONUS.open;tone('start');}}
 // The end of 確変: the ST draws ran out without a jackpot. The machine goes back to normal play and tells the total of the chain;
 // the next draw waits for the short show.
