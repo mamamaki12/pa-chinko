@@ -291,10 +291,11 @@ const JP='900 {s}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Ser
 function popSymbols(c,age,names){names.forEach((name,i)=>{const p=reduced?1:Math.max(0,Math.min(1,(age-.15-i*.14)/.18));if(p>0){c.save();c.globalAlpha*=p;symbol(c,name,346+i*78,176,.8*(1+.5*(1-p)));c.restore();}});}
 const sevens=(c,age)=>popSymbols(c,age,['seven','seven','seven']),sevenBar=(c,age)=>popSymbols(c,age,REG_LINE);
 function render(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,720,960);ctx.save();mode==='pachinko'?renderPachinko():renderSlot();ctx.restore();}
-// Jackpot round play: a round closes after BONUS.count balls or BONUS.open seconds; after the last round the payout is shown.
+// Jackpot round play: a round closes after BONUS.count balls or BONUS.open seconds; after the last round the payout is shown,
+// and the next draw waits until that end show (or the 確変 show) is over so the numbers do not spin behind it.
 function stepBonus(){if(bonus.open&&(bonus.count>=BONUS.count||clock>=bonus.until)){bonus.open=false;bonus.until=clock+BONUS.gap;tone('lcdStop');if(bonus.round>=BONUS.rounds){const paid=bonus.paid,s=states.pachinko,{kakuhen,promote}=bonus;s.win=paid;s.total+=paid;bonus=null;chain.paid+=paid;resultText=`${paid} BALLS`;resultUntil=clock+3;
-if(kakuhen){st={left:KAKUHEN.spins};restUntil=clock+3;show=startShow('kakuhen',clock,{count:paid,promote});fanfareTone('aurora');say(`大当たり終了（${paid}玉）。${promote?'確変に昇格して、':''}確変（ST）に入りました。これから${KAKUHEN.spins}回の抽選は、当たりが1/${KAKUHEN.odds}になります。「左打ち」で発射強度を戻して、中央のSTARTをねらってください。`);cue('kakuhen');}
-else{show=startShow('jackpotEnd',clock,{count:paid});say(`大当たり終了。${paid}玉の仮想払出でした。${chain.n>1?`（${chain.n}回の大当たりで合計${chain.paid}玉）`:''}「左打ち」で発射強度を戻すと、また中央のSTARTをねらえます。いつでも休憩できます。`);cue('win',{count:paid});chain={n:0,paid:0};}update();}}
+if(kakuhen){st={left:KAKUHEN.spins};restUntil=clock+SHOWS.kakuhen.len;show=startShow('kakuhen',clock,{count:paid,promote});fanfareTone('aurora');say(`大当たり終了（${paid}玉）。${promote?'確変に昇格して、':''}確変（ST）に入りました。これから${KAKUHEN.spins}回の抽選は、当たりが1/${KAKUHEN.odds}になります。「左打ち」で発射強度を戻して、中央のSTARTをねらってください。`);cue('kakuhen');}
+else{show=startShow('jackpotEnd',clock,{count:paid});restUntil=clock+SHOWS.jackpotEnd.len;say(`大当たり終了。${paid}玉の仮想払出でした。${chain.n>1?`（${chain.n}回の大当たりで合計${chain.paid}玉）`:''}「左打ち」で発射強度を戻すと、また中央のSTARTをねらえます。いつでも休憩できます。`);cue('win',{count:paid});chain={n:0,paid:0};}update();}}
 else if(!bonus.open&&clock>=bonus.until){bonus.round++;bonus.count=0;bonus.open=true;bonus.at=clock;bonus.until=clock+BONUS.open;tone('start');}}
 // The end of 確変: the ST draws ran out without a jackpot. The machine goes back to normal play and tells the total of the chain;
 // the next draw waits for the short show.
