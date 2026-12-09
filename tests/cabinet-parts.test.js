@@ -10,3 +10,5 @@ test('部品の状態をid・種類・グループで変えられる',()=>{const
 test('LEDの光り方は部品一覧から操作できる',()=>{const parts=createParts('astral');parts.leds.off('side');assert.equal(parts.leds.get('pillarL1').mode,'off');assert.equal(parts.leds.get('title').mode,'on');});
 test('隠した釘は当たり判定から外れる',()=>{const parts=createParts('aurora'),n=parts.nails().length;parts.set('nail-001',{visible:false});assert.equal(parts.nails().length,n-1);assert.ok(!parts.nails().some(p=>p.id==='nail-001'));const [x,y,r]=parts.get('nail-002').shape.circle;assert.deepEqual(parts.nails().find(p=>p.id==='nail-002'),{id:'nail-002',x,y,r});});
 test('部品表から作った釘にも、ステージの縁の印が付く',()=>{const rim=createParts('aurora').nails().filter(p=>p.rim).map(p=>p.id).sort();assert.deepEqual(rim,makePins().filter(p=>p.rim).map(p=>p.id).sort());assert.ok(rim.length>0);});
+// The reach name plate (ui-plate-label, REACH_PLATE_W=150 wide at the LCD centre x=360 in app.js) sits on the same row as the hold lamps: keep them apart.
+test('保留ランプはリーチ名の帯（x 285〜435）に重ならない',()=>{const parts=createParts('aurora');for(const h of parts.find('hold')){const [x,,r]=h.shape.circle;assert.ok(x+r<360-150/2,h.id);}});
